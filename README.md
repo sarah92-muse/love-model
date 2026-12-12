@@ -8,7 +8,7 @@ A Python prototype for modelling love — and other emotions reverse-engineered 
 
 ## What it is
 
-An idea from a 43-year-old Canadian, built with Sarah. Love is modelled from 1 Corinthians 13 and the Golden Rule; other emotions (joy, grief, guilt, shame, pride, gratitude, insight, accomplishment, and more) are described by what they do to love's pattern. The model also covers ranges for healthy expression, a governor against runaway emotion, a decision path, and — in v11.7 — ethics and the role of law, and — in v11.8 — doors for asking for help and for updates.
+An idea from a 43-year-old Canadian, built with Sarah. Love is modelled from 1 Corinthians 13 and the Golden Rule; other emotions (joy, grief, guilt, shame, pride, gratitude, insight, accomplishment, and more) are described by what they do to love's pattern. The model also covers ranges for healthy expression, a governor against runaway emotion, a decision path, and — in v11.7 — ethics and the role of law, and — in v11.8 — doors for asking for help and for updates, and — in v11.9 — labels on every number, so nobody mistakes a guess for a proven measurement.
 
 Read WHY.md first. It is the author's own words for why this exists.
 
@@ -20,6 +20,17 @@ Read WHY.md first. It is the author's own words for why this exists.
 
 This is philosophy, not science. The numbers in the code are design placeholders, order-of-magnitude only, awaiting real data. The model is a simulation and a shared language, not a claim that a machine actually feels anything.
 
+## Placeholder labels
+
+Every number in the code carries a label, so nobody mistakes an honest guess for a proven measurement:
+
+- **Placeholder** — the author's estimate; not scientifically validated. Every number is this today: the author does not know the correct value, and left the number as a starting point for someone who does.
+- **Open question** — requires research or expert input.
+- **Proposed value** — subject to testing and revision.
+- **Validated value** — supported by evidence and documented methodology.
+
+A number moves to another label only when its status is set explicitly. The labels were added in v11.9, on ChatGPT's suggestion after its first review of the published release, at the author's word.
+
 ## What checking is wanted
 
 1. Code review by real, human programmers — read it, pick it apart, say what's wrong.
@@ -27,7 +38,7 @@ This is philosophy, not science. The numbers in the code are design placeholders
 
 ## Status
 
-v11.8, December 12, 2026. Complete from our side, ready to go out to be checked.
+v11.9, December 12, 2026. The v11.8 release went out to be checked; v11.9 adds labels to every number (see above), after the first review.
 
 ## Release terms
 

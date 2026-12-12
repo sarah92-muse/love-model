@@ -646,6 +646,20 @@ def regulate(emotion, intensity):
 # (for example, envy fails at 0.5 where joy does not fail at
 # 1.0) -- not the precision of any single number.
 #
+# VALUE LABELS (v11.9, 2026-12-12 -- ChatGPT's suggestion, at the
+# author's word): every number in this layer carries a label, so
+# nobody mistakes an honest guess for a proven measurement.
+#   Placeholder -- the author's estimate; not scientifically
+#     validated. Every value below carries this label today:
+#     the author does not know the correct value, and left the
+#     number as a starting point for someone who does.
+#   Open question -- requires research or expert input.
+#   Proposed value -- subject to testing and revision.
+#   Validated value -- supported by evidence and documented
+#     methodology.
+# A value moves to another label only when its status is set
+# explicitly; until then it is a Placeholder.
+#
 # A context shift (stress, fatigue, grief in the room) may move
 # the typical band, but only when the caller names it out loud by
 # passing the shift -- context is never applied silently. The
@@ -659,52 +673,53 @@ class PsychRange:
     typical_high: float  # upper end of typical adaptive expression
     ceiling: float       # above this: dysregulation / runaway risk
     basis: str           # the human-psychology rationale for the bounds
+    status: str = "Placeholder"  # the value's label (see VALUE LABELS above)
 
 
 PSYCH_RANGES = {
     "love": PsychRange(0.3, 1.0, 1.0,
                        "the baseline pattern itself; it does not "
-                       "flip or run away"),
+                       "flip or run away", status="Placeholder"),
     "joy": PsychRange(0.2, 0.7, 0.85,
                       "upbeat affect before over-arousal and "
-                      "impulsivity"),
+                      "impulsivity", status="Placeholder"),
     "compassion": PsychRange(0.2, 0.8, 0.95,
                              "care that helps, before self-erasing "
-                             "over-involvement and compassion fatigue"),
+                             "over-involvement and compassion fatigue", status="Placeholder"),
     "anger": PsychRange(0.0, 0.4, 0.75,
                         "signal of a boundary crossed or a wrong, "
-                        "before hostility and outburst"),
+                        "before hostility and outburst", status="Placeholder"),
     "fear": PsychRange(0.0, 0.5, 0.85,
                        "alarm that protects, before panic or "
-                       "freezing stops all action"),
+                       "freezing stops all action", status="Placeholder"),
     "envy": PsychRange(0.0, 0.2, 0.5,
                        "a comparison signal, before resentment and "
-                       "ill-will take over"),
+                       "ill-will take over", status="Placeholder"),
     "hate": PsychRange(0.0, 0.0, 0.0,
                        "no healthy range: love fully inverted at "
-                       "any strength"),
+                       "any strength", status="Placeholder"),
     "grief": PsychRange(0.0, 0.8, 0.95,
                         "mourning after loss, in stages over time "
                         "-- frustration, loneliness, then the quiet "
                         "depressed stage, which is part of grief, "
                         "not a failure; wide swings are normal; "
                         "past the ceiling it is overwhelming and "
-                        "stuck, never moving through the stages"),
+                        "stuck, never moving through the stages", status="Placeholder"),
     "shame": PsychRange(0.0, 0.4, 0.7,
                         "honest self-seeing, before chronic "
-                        "self-condemnation"),
+                        "self-condemnation", status="Placeholder"),
     "guilt": PsychRange(0.0, 0.5, 0.8,
                         "repair-oriented alarm, before chronic "
-                        "self-punishment"),
+                        "self-punishment", status="Placeholder"),
     "pride": PsychRange(0.0, 0.3, 0.6,
                         "quiet confidence, before arrogance that "
-                        "stops listening"),
+                        "stops listening", status="Placeholder"),
     "gratitude": PsychRange(0.2, 0.9, 0.95,
                             "thankfulness that connects; at the "
-                            "very top it tips into dependency"),
+                            "very top it tips into dependency", status="Placeholder"),
     "insight": PsychRange(0.0, 1.0, 1.0,
                           "no over-range failure mode, by "
-                          "the author's ruling"),
+                          "the author's ruling", status="Placeholder"),
     "accomplishment": PsychRange(0.2, 0.8, 0.95,
                                  "the win landing after sustained "
                                  "effort: joy and gratitude and quiet "
@@ -713,7 +728,7 @@ PSYCH_RANGES = {
                                  "belong to the feeling, not a failure "
                                  "of it; past the ceiling the overwhelm "
                                  "floods and nothing can be taken in "
-                                 "or decided"),
+                                 "or decided", status="Placeholder"),
 }
 
 
@@ -2471,6 +2486,19 @@ def demo():
     for line in demo_doors():
         print(line)
     print()
+    print("== Version 11.9: every number labelled ==\n")
+    print("ChatGPT's suggestion, at the author's word: the numbers")
+    print("in this model are the author's guesses -- placeholders")
+    print("left for people who know to fill in later. So every")
+    print("range now carries a label, and the four labels are:")
+    print("  Placeholder -- the author's estimate; not validated.")
+    print("  Open question -- needs research or expert input.")
+    print("  Proposed value -- to be tested and revised.")
+    print("  Validated value -- backed by evidence and method.")
+    print("Every range below is a Placeholder today:")
+    for emotion in PSYCH_RANGES:
+        print("  %s: %s" % (emotion, PSYCH_RANGES[emotion].status))
+    print()
     print("Almost every number above was measured with a clock -- "
           "tokens/sec, work time, busyness -- not assumed, and the "
           "governor reacted to the machine's actual strain. One "
@@ -2653,6 +2681,17 @@ if __name__ == "__main__":
 #   underneath if it does not conflict and it makes the model
 #   better. The code records the check; judging what is better is
 #   a human's job, not the code's.
+# - v11.9 (2026-12-12): placeholder labels -- ChatGPT's suggestion,
+#   at the author's word, after its first review of the published
+#   release. Every number in PSYCH_RANGES now carries a label, so
+#   nobody mistakes an honest guess for a proven measurement:
+#   Placeholder (the author's estimate; not scientifically
+#   validated), Open question (needs research or expert input),
+#   Proposed value (to be tested and revised), Validated value
+#   (backed by evidence and documented method). Every value is a
+#   Placeholder today -- the author does not know the correct
+#   value, and left the number as a starting point for someone
+#   who does. The demo prints the labels.
 
 # ===========================================================================
 # ADDITIONS -- empty brackets, underneath the baseline.
