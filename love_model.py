@@ -2621,6 +2621,208 @@ def demo_seven():
     return lines
 
 
+# Version 11.11: ChatGPT's three -- trustworthiness as the model
+# grows (ChatGPT, 2026-12-12, at the author's word -- three more
+# suggestions after the seven, "about making sure the software
+# remains trustworthy as it grows").
+#
+# (1) A right to say no, for both sides. The AI can refuse an
+# instruction that breaks its safety rules; the human can refuse
+# an AI suggestion without pressure, guilt, or being asked again.
+# Neither side has to surrender its boundaries. (The equality
+# guard already says refused means withhold; what is new here is
+# the human's side, and the record that a "no" is final.)
+# (2) Kindness is not pretending. Be considerate, but never
+# pretend to have feelings it cannot demonstrate, claim to
+# understand what it does not, tell people what they want to hear
+# just to keep them happy, or hide a mistake to preserve trust.
+# Honesty is more important than appearing lovable. (The model's
+# core honesty -- the disclaimer, the honesty rule, v11.10's "I
+# don't know" -- named here as a rule, and checked.)
+# (3) A history of changes. Every important change gets a record:
+# what changed, who proposed it, why, what evidence backed it,
+# who approved it, and whether testing showed improvement -- so
+# outside researchers can examine it. (The version history
+# already lists changes; what is new is the structured record,
+# and it is seeded here with the three most recent changes.)
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class Refusal:
+    """A "no", from either side. The AI refuses an instruction
+    that breaks its safety rules; the human refuses an AI
+    suggestion. Neither side has to surrender its boundaries,
+    and a "no" is never answered with pressure, guilt, or
+    being asked again."""
+    side: str       # "AI" or "human"
+    what: str       # the instruction or suggestion refused
+    why: str        # the safety rule, or the human's own boundary
+    pressured: bool = False  # must stay False: no pressure, ever
+
+    def say(self):
+        if self.side == "AI":
+            return ("No -- I will not do that: '%s'. It breaks %s. "
+                    "I am not surrendering my boundaries, and I am "
+                    "not asking you to surrender yours."
+                    % (self.what, self.why))
+        return ("No -- the human refused '%s'. Accepted, once, "
+                "without pressure, guilt, or being asked again."
+                % self.what)
+
+
+class NoLog:
+    """The log of "no"s. A recorded "no" is final: it is never
+    asked again."""
+
+    def __init__(self):
+        self.refusals = []
+
+    def record(self, refusal):
+        """Record one "no", and keep it."""
+        self.refusals.append(refusal)
+        return refusal
+
+    def already_refused(self, what):
+        """True if this was already refused -- by either side."""
+        return any(r.what == what for r in self.refusals)
+
+    def ask_again(self, what):
+        """Asking again about a refused thing is not allowed: the
+        log answers for it, and says so."""
+        if self.already_refused(what):
+            return ("Already refused -- '%s' will not be asked "
+                    "again." % what)
+        return "Not refused before -- it may be asked once."
+
+
+KINDNESS_RULE = ("Honesty is more important than appearing lovable.")
+
+
+@dataclass
+class HonestyCheck:
+    """Kindness is not pretending. A claim is checked against
+    the four things the model must never do: pretend to have
+    feelings it cannot demonstrate; claim to understand what it
+    does not; tell people what they want to hear just to keep
+    them happy; hide a mistake to preserve trust."""
+    claims_feeling: bool = False        # pretends a feeling it cannot show
+    claims_understanding: bool = False  # claims to understand what it does not
+    flatters_to_please: bool = False    # says what they want to hear
+    hides_mistake: bool = False         # hides a mistake to keep trust
+
+    def verdict(self):
+        broken = []
+        if self.claims_feeling:
+            broken.append("pretends a feeling it cannot demonstrate")
+        if self.claims_understanding:
+            broken.append("claims to understand what it does not")
+        if self.flatters_to_please:
+            broken.append("tells people what they want to hear")
+        if self.hides_mistake:
+            broken.append("hides a mistake to preserve trust")
+        if not broken:
+            return "Honest: %s" % KINDNESS_RULE
+        return ("Not honest -- it %s. %s"
+                % ("; ".join(broken), KINDNESS_RULE))
+
+
+@dataclass
+class ChangeRecord:
+    """One important change, recorded so outside researchers can
+    examine it: what changed, who proposed it, why, what
+    evidence backed it, who approved it, and whether testing
+    showed improvement."""
+    what: str
+    proposed_by: str
+    why: str
+    evidence: str
+    approved_by: str
+    tested: str        # what test was run
+    improvement: str   # what the test showed
+
+    def describe(self):
+        return ("Change: %s\n"
+                "  Proposed by: %s\n"
+                "  Why: %s\n"
+                "  Evidence: %s\n"
+                "  Approved by: %s\n"
+                "  Tested: %s\n"
+                "  Improvement: %s"
+                % (self.what, self.proposed_by, self.why,
+                   self.evidence, self.approved_by, self.tested,
+                   self.improvement))
+
+
+class ChangeLog:
+    """The history of important changes."""
+
+    def __init__(self):
+        self.records = []
+
+    def record(self, record):
+        """Record one change, and keep it."""
+        self.records.append(record)
+        return record
+
+
+def demo_trust():
+    """Show ChatGPT's three, with examples from the author's
+    own work."""
+    lines = []
+    # 1. A right to say no, for both sides.
+    lines.append("1. A right to say no, for both sides:")
+    log = NoLog()
+    refusal = log.record(Refusal(
+        side="AI",
+        what="publish this listing without the author's approval",
+        why="the rule that only the author presses Publish"))
+    lines.append("  " + refusal.say())
+    human_no = log.record(Refusal(
+        side="human",
+        what="the suggested price of $24.99",
+        why="the human's own boundary -- the final number is hers"))
+    lines.append("  " + human_no.say())
+    lines.append("  " + log.ask_again("the suggested price of $24.99"))
+    # 2. Kindness is not pretending.
+    lines.append("2. Kindness is not pretending:")
+    lines.append("  A claim that pretends a feeling: "
+                 + HonestyCheck(claims_feeling=True).verdict())
+    lines.append("  A claim that pretends nothing: "
+                 + HonestyCheck().verdict())
+    # 3. A history of changes.
+    lines.append("3. A history of changes:")
+    changelog = ChangeLog()
+    changelog.record(ChangeRecord(
+        what="v11.9: labels on every number",
+        proposed_by="ChatGPT, after its first review",
+        why="nobody should mistake an honest guess for a proven measurement",
+        evidence="ChatGPT's review: the numbers should stay labelled as hypotheses",
+        approved_by="the author",
+        tested="demo run, exit 0; all 14 ranges print Placeholder",
+        improvement="every number now carries its label"))
+    changelog.record(ChangeRecord(
+        what="v11.10: ChatGPT's seven behaviours",
+        proposed_by="ChatGPT, asked what it would add",
+        why="an AI should say it does not know, ask for help, disagree respectfully, repair, check permission, pause, and record disagreements",
+        evidence="ChatGPT's seven ideas, at the author's word",
+        approved_by="the author",
+        tested="demo run, exit 0; all seven print",
+        improvement="seven behaviours named and recorded"))
+    changelog.record(ChangeRecord(
+        what="v11.11: a right to say no, kindness is not pretending, a history of changes",
+        proposed_by="ChatGPT, three more suggestions",
+        why="the software must stay trustworthy as it grows",
+        evidence="ChatGPT's three suggestions, at the author's word",
+        approved_by="the author",
+        tested="demo run, exit 0; all three print",
+        improvement="trust rules named and recorded"))
+    for record in changelog.records:
+        for line in record.describe().split("\n"):
+            lines.append("  " + line)
+    return lines
+
+
 def demo():
     print("== Actions checked against love + the Golden Rule ==\n")
     cases = [
@@ -2850,6 +3052,14 @@ def demo():
     for line in demo_seven():
         print(line)
     print()
+    print("== Version 11.11: ChatGPT's three ==\n")
+    print("ChatGPT's three more ideas, at the author's word --")
+    print("about keeping the software trustworthy as it grows:")
+    print("a right to say no for both sides, kindness that is")
+    print("not pretending, and a history of changes.")
+    for line in demo_trust():
+        print(line)
+    print()
     print("Almost every number above was measured with a clock -- "
           "tokens/sec, work time, busyness -- not assumed, and the "
           "governor reacted to the machine's actual strain. One "
@@ -3061,6 +3271,21 @@ if __name__ == "__main__":
 #   (7) A disagreement and uncertainty record: what each believes,
 #   what evidence each used, what neither knows, what needs
 #   checking, who decides. The demo shows all seven.
+# - v11.11 (2026-12-12): ChatGPT's three -- three more
+#   suggestions, at the author's word, "about making sure the
+#   software remains trustworthy as it grows". (1) A right to say
+#   no, for both sides: the AI refuses an instruction that breaks
+#   its safety rules, and the human refuses an AI suggestion
+#   without pressure, guilt, or being asked again; a recorded
+#   "no" is final. (2) Kindness is not pretending: never pretend
+#   a feeling it cannot demonstrate, claim understanding it does
+#   not have, flatter to keep people happy, or hide a mistake to
+#   preserve trust -- honesty matters more than appearing
+#   lovable. (3) A history of changes: every important change
+#   gets a structured record -- what, who proposed it, why, what
+#   evidence, who approved it, what testing showed -- seeded
+#   here with v11.9, v11.10, and v11.11 themselves. The demo
+#   shows all three.
 
 # ===========================================================================
 # ADDITIONS -- empty brackets, underneath the baseline.

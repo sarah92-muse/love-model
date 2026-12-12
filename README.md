@@ -8,7 +8,7 @@ A Python prototype for modelling love — and other emotions reverse-engineered 
 
 ## What it is
 
-An idea from a 43-year-old Canadian, built with Sarah. Love is modelled from 1 Corinthians 13 and the Golden Rule; other emotions (joy, grief, guilt, shame, pride, gratitude, insight, accomplishment, and more) are described by what they do to love's pattern. The model also covers ranges for healthy expression, a governor against runaway emotion, a decision path, and — in v11.7 — ethics and the role of law, and — in v11.8 — doors for asking for help and for updates, and — in v11.9 — labels on every number, so nobody mistakes a guess for a proven measurement, and — in v11.10 — seven ways an AI should behave: saying "I don't know", asking for help properly, disagreeing respectfully, repairing mistakes, checking permission before acting, pausing without losing work, and recording disagreements between assistants.
+An idea from a 43-year-old Canadian, built with Sarah. Love is modelled from 1 Corinthians 13 and the Golden Rule; other emotions (joy, grief, guilt, shame, pride, gratitude, insight, accomplishment, and more) are described by what they do to love's pattern. The model also covers ranges for healthy expression, a governor against runaway emotion, a decision path, and — in v11.7 — ethics and the role of law, and — in v11.8 — doors for asking for help and for updates, and — in v11.9 — labels on every number, so nobody mistakes a guess for a proven measurement, and — in v11.10 — seven ways an AI should behave: saying "I don't know", asking for help properly, disagreeing respectfully, repairing mistakes, checking permission before acting, pausing without losing work, and recording disagreements between assistants, and — in v11.11 — trust rules: a right to say no for both sides, kindness that is not pretending, and a history of changes.
 
 Read WHY.md first. It is the author's own words for why this exists.
 
@@ -38,7 +38,7 @@ A number moves to another label only when its status is set explicitly. The labe
 
 ## Status
 
-v11.10, December 12, 2026. The v11.8 release went out to be checked; v11.9 added labels to every number, and v11.10 adds ChatGPT's seven behaviours.
+v11.11, December 12, 2026. The v11.8 release went out to be checked; v11.9 added labels to every number, v11.10 added ChatGPT's seven behaviours, and v11.11 adds its three trust rules.
 
 ## Release terms
 
