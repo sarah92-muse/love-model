@@ -244,6 +244,7 @@ This is a toy sketch for thinking with, not a real model of emotion.
 """
 
 import glob
+import math
 import threading
 import time
 from dataclasses import dataclass
@@ -594,24 +595,34 @@ def burn_cpu(seconds):
 # source of truth (2026-11-26: collapsed from two tables at
 # the author's ruling, after Claude and Grok independently flagged
 # the drift risk of keeping SAFE_RANGES and PSYCH_RANGES side by
-# side). regulate() derives its (low, high) pair from PSYCH_RANGES
-# through safe_range(), so the psychology reasoning stays attached
-# to every number.
+# side). regulate() derives its (low, typical_high, ceiling) triple
+# from PSYCH_RANGES through safe_range(), so the psychology
+# reasoning stays attached to every number.
 
 
 def regulate(emotion, intensity):
-    """Is this emotion, at this strength, still inside its safe range?"""
-    pair = safe_range(emotion)
-    if pair is None:
+    """Is this emotion, at this strength, still inside its safe range?
+
+    Three bands, the same as evaluate_psych_range() (v11.12 fix,
+    Claude's catch): in range, elevated above the typical band,
+    and over the ceiling. "Over range" means over the ceiling --
+    dysregulation -- not merely above typical."""
+    if not math.isfinite(intensity):
+        return ("not a number -- no reading possible (rejected, "
+                "not 'in range')")
+    triple = safe_range(emotion)
+    if triple is None:
         # An emotion with no range yet (or a typo) gets an honest
         # answer, not a crash (2026-11-26, Gemini catch; wording
         # the author's, approved by the author).
         return "unknown or uncalibrated emotion: no safe range defined yet"
-    low, high = pair
+    low, high, ceiling = triple
     if intensity < low:
         return "too faint to guide behaviour"
-    if intensity > high:
+    if intensity > ceiling:
         return "OVER RANGE -- at risk of flipping out / running away"
+    if intensity > high:
+        return "elevated above typical band"
     return "in range"
 
 
@@ -733,12 +744,13 @@ PSYCH_RANGES = {
 
 
 def safe_range(emotion):
-    """The (low, high) pair regulate() needs, derived from
-    PSYCH_RANGES -- the single source of truth (2026-11-26)."""
+    """The (low, typical_high, ceiling) triple regulate() needs,
+    derived from PSYCH_RANGES -- the single source of truth
+    (2026-11-26)."""
     r = PSYCH_RANGES.get(emotion)
     if r is None:
         return None
-    return (r.low, r.typical_high)
+    return (r.low, r.typical_high, r.ceiling)
 
 
 def evaluate_psych_range(emotion, intensity, context_shift=0.0):
@@ -750,6 +762,12 @@ def evaluate_psych_range(emotion, intensity, context_shift=0.0):
     """
     if emotion not in PSYCH_RANGES:
         return "unknown or uncalibrated emotion: no safe range defined yet"
+    if not math.isfinite(intensity):
+        return ("not a number -- no reading possible (rejected, "
+                "not 'in range')")
+    if not math.isfinite(context_shift):
+        return ("not a number -- the context shift is not a real "
+                "number (rejected)")
     r = PSYCH_RANGES[emotion]
     adj_high = max(r.low, min(1.0, r.typical_high + context_shift))
     if intensity < r.low:
@@ -848,6 +866,15 @@ def generate_with_regulation(emotion, intensity, requested_tokens,
 
     Returns (tokens_written, had_to_rest, log).
     """
+    # A zero or negative chunk never finishes -- and the governor
+    # cannot stop it, because no heat is ever made (v11.12 fix,
+    # Claude's catch: the runaway case the governor exists to stop).
+    if chunk <= 0:
+        raise ValueError(
+            "chunk must be greater than 0 -- a zero or negative "
+            "chunk never finishes")
+    if requested_tokens < 0:
+        raise ValueError("requested_tokens must be 0 or more")
     body = BodySignals(use_real_sensors=use_real_sensors)
     log = []
     written = 0
@@ -1625,8 +1652,11 @@ class SmallHurt:
                               else time.time()) + duration
         if self.body is not None:
             bump = cost * 8.0  # small; stays well below warning
-            self.body.heat = min(self.body.heat + bump,
-                                 BodySignals.WARNING_AT - 5.0)
+            cap = BodySignals.WARNING_AT - 5.0
+            # A hurt never cools the body (v11.12 fix, Claude's
+            # catch): only bump when heat is below the cap.
+            if self.body.heat < cap:
+                self.body.heat = min(self.body.heat + bump, cap)
         return {"type": "strain", "cost_paid": self.cost_paid,
                 "damp_factor": self._strain_damp,
                 "damp_seconds": duration,
@@ -1874,12 +1904,20 @@ class DecisionPath:
                     self.ledger.observe(record.summary(),
                                         source="DecisionPath")
                 return record
-            if not other_understands or other_choice is None:
+            if not other_understands or other_choice != "agrees":
+                # Only a clear "agrees" lets an action proceed
+                # (v11.12 fix, Claude's and ChatGPT's catch):
+                # "unsure", "maybe", or anything else is not a yes.
+                if other_choice is None or not other_understands:
+                    detail = ("ask first: all parties must be "
+                              "understanding of the action before "
+                              "it proceeds")
+                else:
+                    detail = ("ask first: '%s' is not a clear yes "
+                              "-- only 'agrees' lets an action "
+                              "proceed" % other_choice)
                 record.decision = "ask first"
-                record.steps.append(PathStep(
-                    "decision", False,
-                    "ask first: all parties must be understanding "
-                    "of the action before it proceeds"))
+                record.steps.append(PathStep("decision", False, detail))
                 if self.ledger is not None:
                     self.ledger.observe(record.summary(),
                                         source="DecisionPath")
@@ -2817,9 +2855,66 @@ def demo_trust():
         approved_by="the author",
         tested="demo run, exit 0; all three print",
         improvement="trust rules named and recorded"))
+    changelog.record(ChangeRecord(
+        what="v11.12: Claude's five fixes",
+        proposed_by="Claude, after running the file",
+        why="five real bugs: a runaway loop, two meanings of 'over range', a not-a-number passing as healthy, a hurt cooling the body, and 'unsure' proceeding",
+        evidence="Claude's review, verified by Sarah in the code",
+        approved_by="the author",
+        tested="demo run, exit 0; all five fixes print",
+        improvement="the governor, the ranges, and the equality guard now do what the comments say"))
     for record in changelog.records:
         for line in record.describe().split("\n"):
             lines.append("  " + line)
+    return lines
+
+
+def demo_twelve():
+    """Show Claude's five fixes, one after another."""
+    lines = []
+    # 1. A zero chunk is refused, not looped forever.
+    lines.append("1. A zero chunk is refused:")
+    try:
+        generate_with_regulation("joy", 0.5, 100, chunk=0)
+        lines.append("  no error -- the runaway loop is still there")
+    except ValueError as e:
+        lines.append("  ValueError: %s" % e)
+    # 2. One meaning of "over range".
+    lines.append("2. One meaning of 'over range':")
+    lines.append("  joy at 0.80: regulate() says '%s'; "
+                 "evaluate_psych_range() says '%s'"
+                 % (regulate("joy", 0.80),
+                    evaluate_psych_range("joy", 0.80)))
+    # 3. A not-a-number intensity is rejected.
+    lines.append("3. A not-a-number intensity is rejected:")
+    lines.append("  joy at NaN: regulate() says '%s'"
+                 % regulate("joy", float("nan")))
+    lines.append("  joy at NaN: evaluate_psych_range() says '%s'"
+                 % evaluate_psych_range("joy", float("nan")))
+    # 4. A hurt never cools the body.
+    lines.append("4. A hurt never cools the body:")
+    body = BodySignals()
+    body.heat = 85.0
+    hurt = SmallHurt(body=body)
+    hurt.pay_strain(0.2)
+    lines.append("  heat was 85.0; after paying strain it is %.1f "
+                 "-- not cooled" % body.heat)
+    # 5. Only a clear "agrees" lets an action proceed.
+    lines.append("5. Only a clear 'agrees' lets an action proceed:")
+    path = DecisionPath(ledger=OpinionLedger())
+    truck = Action("take a friend's truck for a delivery",
+                   dishonest=True, self_seeking=True,
+                   accept_if_done_to_me=False)
+    rec = path.run(
+        truck,
+        want=True, want_reason="the delivery has to go out today",
+        logic=True, logic_reason="the truck is here and it runs",
+        need=True, need_reason="the sale pays for groceries",
+        other_party="the friend", other_understands=True,
+        other_choice="unsure")
+    lines.append("  choice 'unsure': decision is '%s'" % rec.decision)
+    lines.append("  (asked, understood, and unsure -- it waits; only "
+                 "a clear 'agrees' lets it proceed)")
     return lines
 
 
@@ -3060,6 +3155,12 @@ def demo():
     for line in demo_trust():
         print(line)
     print()
+    print("== Version 11.12: Claude's five fixes ==\n")
+    print("Claude ran the file and found five bugs, at the author's")
+    print("word all five are fixed here. Each fix is shown below.")
+    for line in demo_twelve():
+        print(line)
+    print()
     print("Almost every number above was measured with a clock -- "
           "tokens/sec, work time, busyness -- not assumed, and the "
           "governor reacted to the machine's actual strain. One "
@@ -3286,6 +3387,20 @@ if __name__ == "__main__":
 #   evidence, who approved it, what testing showed -- seeded
 #   here with v11.9, v11.10, and v11.11 themselves. The demo
 #   shows all three.
+# - v11.12 (2026-12-12): Claude's five fixes -- Claude ran the
+#   file in its sandbox and found five real bugs, at the author's
+#   word all five are fixed here. (1) A zero or negative chunk
+#   never finishes: generate_with_regulation() now refuses it
+#   with a ValueError. (2) One meaning of "over range":
+#   regulate() now uses the same three bands as
+#   evaluate_psych_range() -- in range, elevated, over the
+#   ceiling -- so they agree. (3) A not-a-number intensity is
+#   rejected by both range functions, not called "in range".
+#   (4) A hurt never cools the body: pay_strain() only bumps
+#   heat when it is below the cap. (5) Only a clear "agrees"
+#   lets an action proceed: "unsure", "maybe", or anything else
+#   asks first. Recorded as a dated patch with a ChangeLog
+#   entry, as Claude suggested. The demo shows all five.
 
 # ===========================================================================
 # ADDITIONS -- empty brackets, underneath the baseline.
