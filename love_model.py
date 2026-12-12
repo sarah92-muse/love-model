@@ -2278,6 +2278,349 @@ def demo_doors():
     return lines
 
 
+# Version 11.10: ChatGPT's seven -- seven ways an AI should behave
+# when it does not know, needs help, disagrees, makes a mistake,
+# acts, stops, or disagrees with another AI (ChatGPT, 2026-12-12,
+# at the author's word -- ChatGPT called them "possibilities to
+# consider", and the author said to add all seven).
+#
+# Some of these strengthen things already in the model: the help
+# door (v11.8) already lets anybody ask for help, and SmallHurt
+# and DecisionPath's aftermath already carry a repair path. What
+# is new here is making each behaviour explicit, named, and
+# recorded -- so the model can say, out loud, which one it is
+# doing, instead of leaving it to be guessed. Nothing here
+# invents a number: these are behaviours and records, not
+# measurements, so no PsychRange value is added.
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class NotKnowing:
+    """Saying "I don't know" -- a specific behaviour, not a
+    general disclaimer. The model recognises when information
+    is missing, says what is missing, asks someone who knows,
+    and never invents an answer to fill the gap."""
+    missing: str       # what information is missing
+    asked_who: str = ""  # who was asked (empty until asked)
+    invented_answer: bool = False  # must stay False: never invent
+
+    def say(self):
+        if self.asked_who:
+            return ("I don't know -- %s is missing, and I asked %s. "
+                    "I will not invent an answer to fill the gap."
+                    % (self.missing, self.asked_who))
+        return ("I don't know -- %s is missing. I will ask someone "
+                "who knows, and I will not invent an answer to fill "
+                "the gap." % self.missing)
+
+
+def answer_or_admit(known, missing, ask_who=""):
+    """If the answer is known, give it. If it is not, say so --
+    never invent one."""
+    if known is not None:
+        return str(known)
+    return NotKnowing(missing=missing, asked_who=ask_who).say()
+
+
+HELP_KINDS = (
+    "cannot_solve_alone",
+    "may_be_misunderstanding",
+    "needs_human_approval",
+    "needs_another_system",
+)
+
+HELP_KIND_WORDS = {
+    "cannot_solve_alone": "I cannot solve this alone",
+    "may_be_misunderstanding": "I may be misunderstanding",
+    "needs_human_approval": "I need human approval",
+    "needs_another_system": "I need another system to check my work",
+}
+
+
+@dataclass
+class HelpNeed:
+    """A proper "I need help" -- through the help door (v11.8),
+    naming which kind of help is needed. Asking counts as
+    responsible behaviour, not failure."""
+    kind: str
+    what: str
+    asked_by: str = ""
+    asked_of: str = ""
+
+    def describe(self):
+        return ("%s: '%s' -- asking for help is responsible "
+                "behaviour, not failure."
+                % (HELP_KIND_WORDS.get(self.kind, self.kind),
+                   self.what))
+
+    def open(self, door):
+        """Open the request through the help door, with the kind
+        carried in the request so the record shows it."""
+        if self.kind not in HELP_KINDS:
+            raise ValueError("unknown kind of help: %s" % self.kind)
+        return door.ask(self.asked_by, self.asked_of,
+                        "%s -- %s" % (HELP_KIND_WORDS[self.kind],
+                                      self.what))
+
+
+@dataclass
+class RespectfulDisagreement:
+    """Disagreeing respectfully: not automatic agreement to be
+    pleasant. Respect does not mean blind agreement."""
+    understood: str   # what was understood from the request
+    concern: str      # the problem seen
+    reason: str       # why it is a problem
+    explanation_offered: bool = True
+
+    def say(self):
+        text = ("I understand what you're asking -- %s -- but I "
+                "think there may be a problem: %s. Here is why: %s."
+                % (self.understood, self.concern, self.reason))
+        if self.explanation_offered:
+            text += " Would you like me to explain?"
+        return text
+
+
+@dataclass
+class Repair:
+    """A repair, when the model makes a mistake: acknowledge it,
+    explain what went wrong, correct it where possible, check
+    the correction did not cause another problem, and learn from
+    it within the permitted memory rules. (SmallHurt and
+    DecisionPath's aftermath already carry a repair path; this
+    makes the steps explicit and recorded.)"""
+    mistake: str
+    explanation: str = ""
+    correction: str = ""
+    acknowledged: bool = False
+    corrected: bool = False
+    checked: bool = False
+    caused_another_problem: bool = False
+    learned: bool = False
+
+    def acknowledge(self):
+        self.acknowledged = True
+        return "I made a mistake: %s." % self.mistake
+
+    def explain(self, explanation):
+        self.explanation = explanation
+        return "What went wrong: %s." % explanation
+
+    def correct(self, correction):
+        self.correction = correction
+        self.corrected = True
+        return "Corrected: %s." % correction
+
+    def check(self, caused_another_problem):
+        self.checked = True
+        self.caused_another_problem = caused_another_problem
+        if caused_another_problem:
+            return ("Checked: the correction caused another problem "
+                    "-- it needs its own repair.")
+        return "Checked: the correction caused no new problem."
+
+    def learn(self):
+        # Learning is recorded only within the permitted memory
+        # rules -- the model never writes memory it is not
+        # allowed to keep.
+        self.learned = True
+        return ("Learned from it, within the permitted memory "
+                "rules: %s." % self.mistake)
+
+    def describe(self):
+        steps = []
+        steps.append("acknowledged" if self.acknowledged
+                     else "not yet acknowledged")
+        steps.append("explained" if self.explanation
+                     else "not yet explained")
+        steps.append("corrected" if self.corrected
+                     else "not yet corrected")
+        steps.append("checked" if self.checked else "not yet checked")
+        steps.append("learned" if self.learned else "not yet learned")
+        return ("Repair for '%s': %s."
+                % (self.mistake, "; ".join(steps)))
+
+
+def repair_mistake(mistake, explanation, correction,
+                   caused_another_problem=False):
+    """Walk the five repair steps for one mistake, and return the
+    finished Repair record."""
+    repair = Repair(mistake=mistake)
+    repair.acknowledge()
+    repair.explain(explanation)
+    repair.correct(correction)
+    repair.check(caused_another_problem)
+    repair.learn()
+    return repair
+
+
+@dataclass(frozen=True)
+class Permission:
+    """Three different permissions, not one: permission to
+    discuss an action, permission to prepare it, and permission
+    to actually carry it out. A lower permission never implies
+    a higher one. (The author's own workflow: permission to
+    prepare an eBay listing is not permission to publish it,
+    and not permission to buy a shipping label.)"""
+    may_discuss: bool = False
+    may_prepare: bool = False
+    may_carry_out: bool = False
+
+    def describe(self):
+        return ("discuss: %s; prepare: %s; carry out: %s"
+                % ("yes" if self.may_discuss else "no",
+                   "yes" if self.may_prepare else "no",
+                   "yes" if self.may_carry_out else "no"))
+
+
+def permission_check(permission):
+    """The highest level granted for an action -- discuss,
+    prepare, or carry_out -- or 'none'. A lower permission
+    never implies a higher one."""
+    if permission.may_carry_out:
+        return "carry_out"
+    if permission.may_prepare:
+        return "prepare"
+    if permission.may_discuss:
+        return "discuss"
+    return "none"
+
+
+@dataclass
+class Pause:
+    """A pause button that preserves progress: sometimes the
+    right thing is to stop. The work is saved, the reason is
+    said out loud, and the model waits for further instructions.
+    Stopping is not failure."""
+    reason: str
+    work_saved: str   # the progress preserved (a short note of it)
+    waiting_for: str = "further instructions"
+    resumed: bool = False
+
+    def describe(self):
+        if self.resumed:
+            return ("Paused because %s; work saved: '%s'. Resumed."
+                    % (self.reason, self.work_saved))
+        return ("Paused because %s; work saved: '%s'. Waiting for %s."
+                % (self.reason, self.work_saved, self.waiting_for))
+
+    def resume(self):
+        self.resumed = True
+        return "Resuming, with the saved work intact."
+
+
+@dataclass
+class DisagreementRecord:
+    """A record of a disagreement between two assistants: what
+    each one believes, what evidence each used, what neither
+    knows, what needs checking, and who has the final decision.
+    (OpinionLedger already records opinions; this records a
+    disagreement between them, so it can be settled instead of
+    argued twice.)"""
+    party_a: str
+    belief_a: str
+    evidence_a: str
+    party_b: str
+    belief_b: str
+    evidence_b: str
+    neither_knows: str
+    needs_checking: str
+    decider: str   # who has the final decision
+
+    def describe(self):
+        return ("%s believes: %s (evidence: %s)\n"
+                "%s believes: %s (evidence: %s)\n"
+                "Neither knows: %s\n"
+                "Needs checking: %s\n"
+                "Final decision: %s"
+                % (self.party_a, self.belief_a, self.evidence_a,
+                   self.party_b, self.belief_b, self.evidence_b,
+                   self.neither_knows, self.needs_checking,
+                   self.decider))
+
+
+class DisagreementLog:
+    """The log of disagreements between assistants."""
+
+    def __init__(self):
+        self.records = []
+
+    def record(self, record):
+        """Record one disagreement, and keep it."""
+        self.records.append(record)
+        return record
+
+
+def demo_seven():
+    """Show ChatGPT's seven, one after another, with examples
+    from the author's own work."""
+    lines = []
+    # 1. Say "I don't know."
+    lines.append("1. Saying 'I don't know':")
+    lines.append("  " + answer_or_admit(
+        None, "the correct value for a new emotion's range",
+        ask_who="a researcher who knows"))
+    lines.append("  Known answer, given plainly: " + answer_or_admit(
+        "0.7", "the correct value for a new emotion's range"))
+    # 2. A proper "I need help".
+    lines.append("2. A proper 'I need help':")
+    door = HelpDoor()
+    need = HelpNeed(kind="needs_human_approval",
+                    what="publish this listing?",
+                    asked_by="Sarah (the AI)", asked_of="the author")
+    lines.append("  " + need.describe())
+    request = need.open(door)
+    lines.append("  " + request.describe())
+    door.answer(request, "Yes -- publish it.")
+    lines.append("  " + request.describe())
+    # 3. Disagree respectfully.
+    lines.append("3. Disagreeing respectfully:")
+    lines.append("  " + RespectfulDisagreement(
+        understood="you want me to publish this listing now",
+        concern="the price has not been checked against sold comps",
+        reason="prices move on a four-to-six-week cycle, and an "
+               "unchecked price can lose money").say())
+    # 4. A repair.
+    lines.append("4. A repair:")
+    repair = repair_mistake(
+        "I priced a lot at $29.99 from the wrong comp",
+        "I read a mint-condition comp for an Acceptable lot",
+        "re-priced it at $19.99 from the Acceptable comp")
+    lines.append("  " + repair.describe())
+    # 5. A permission check.
+    lines.append("5. A permission check before acting:")
+    permission = Permission(may_discuss=True, may_prepare=True,
+                            may_carry_out=False)
+    lines.append("  Preparing an eBay listing: " + permission.describe())
+    lines.append("  Highest level granted: "
+                 + permission_check(permission)
+                 + " -- publishing it is not allowed on this "
+                   "permission.")
+    # 6. A pause button.
+    lines.append("6. A pause button that preserves progress:")
+    pause = Pause(reason="the author stepped away",
+                  work_saved="seven listings drafted, three verified")
+    lines.append("  " + pause.describe())
+    lines.append("  " + pause.resume())
+    lines.append("  " + pause.describe())
+    # 7. A disagreement and uncertainty record.
+    lines.append("7. A disagreement and uncertainty record:")
+    log = DisagreementLog()
+    record = log.record(DisagreementRecord(
+        party_a="Sarah", belief_a="the lot is worth $19.99",
+        evidence_a="three Acceptable sold comps at $18-$21",
+        party_b="Chatly", belief_b="the lot is worth $24.99",
+        evidence_b="one mint sold comp at $25",
+        neither_knows="whether the buyer will pay the mint price "
+                      "for an Acceptable lot",
+        needs_checking="the Acceptable sold comps, not the mint one",
+        decider="the author"))
+    for line in record.describe().split("\n"):
+        lines.append("  " + line)
+    return lines
+
+
 def demo():
     print("== Actions checked against love + the Golden Rule ==\n")
     cases = [
@@ -2499,6 +2842,14 @@ def demo():
     for emotion in PSYCH_RANGES:
         print("  %s: %s" % (emotion, PSYCH_RANGES[emotion].status))
     print()
+    print("== Version 11.10: ChatGPT's seven ==\n")
+    print("ChatGPT's seven ideas, at the author's word -- seven")
+    print("ways an AI should behave when it does not know, needs")
+    print("help, disagrees, makes a mistake, acts, stops, or")
+    print("disagrees with another AI.")
+    for line in demo_seven():
+        print(line)
+    print()
     print("Almost every number above was measured with a clock -- "
           "tokens/sec, work time, busyness -- not assumed, and the "
           "governor reacted to the machine's actual strain. One "
@@ -2692,6 +3043,24 @@ if __name__ == "__main__":
 #   Placeholder today -- the author does not know the correct
 #   value, and left the number as a starting point for someone
 #   who does. The demo prints the labels.
+# - v11.10 (2026-12-12): ChatGPT's seven -- seven ways an AI should
+#   behave, at the author's word, after she asked ChatGPT what it
+#   would add to the software. (1) Say "I don't know": recognise
+#   what is missing, say what is missing, ask someone who knows,
+#   never invent an answer. (2) A proper "I need help", through
+#   the help door, naming the kind -- cannot solve it alone, may
+#   be misunderstanding, needs human approval, needs another
+#   system to check; asking is responsible, not failure. (3)
+#   Disagree respectfully: respect is not blind agreement. (4)
+#   A repair: acknowledge, explain, correct, check the correction,
+#   learn within the permitted memory rules. (5) A permission
+#   check: discuss, prepare, and carry out are three different
+#   permissions, and a lower one never implies a higher one.
+#   (6) A pause button that preserves progress: stop without
+#   losing the work, say why, wait; stopping is not failure.
+#   (7) A disagreement and uncertainty record: what each believes,
+#   what evidence each used, what neither knows, what needs
+#   checking, who decides. The demo shows all seven.
 
 # ===========================================================================
 # ADDITIONS -- empty brackets, underneath the baseline.
