@@ -2893,6 +2893,14 @@ def demo_trust():
         approved_by="the author",
         tested="demo run, exit 0; 17 tests pass",
         improvement="one guard for every entry point, and the fixes are now testable"))
+    changelog.record(ChangeRecord(
+        what="v11.14: SmallHurt invariant test",
+        proposed_by="DeepSeek, after its line review",
+        why="the safety promise (a teaching hurt can never reach danger) should be a testable property, not just an example",
+        evidence="DeepSeek's line review, 2026-12-12",
+        approved_by="the author",
+        tested="demo run, exit 0; 19 tests pass",
+        improvement="the safety invariant is now proven by the tests"))
     for record in changelog.records:
         for line in record.describe().split("\n"):
             lines.append("  " + line)
@@ -2966,6 +2974,18 @@ def demo_thirteen():
                  "beside the rescue guards, and says plainly that a "
                  "credit does not mean the AI's company reviewed "
                  "or endorsed this model.")
+    return lines
+
+
+def demo_fourteen():
+    """Show the SmallHurt invariant test."""
+    lines = []
+    lines.append("The safety invariant, as a property:")
+    lines.append("  for any allowed cost and any starting heat below "
+                 "the cap, paying a hurt never pushes heat to "
+                 "warning (75) or danger (90).")
+    lines.append("  test_love_model.py now proves it -- run:")
+    lines.append("  python3 -m unittest test_love_model -v")
     return lines
 
 
@@ -3217,6 +3237,13 @@ def demo():
     print("and for one shared guard and a tests file. All three are")
     print("here, at the author's word.")
     for line in demo_thirteen():
+        print(line)
+    print()
+    print("== Version 11.14: SmallHurt invariant test ==\n")
+    print("DeepSeek asked for the safety promise as a test, not")
+    print("just an example. It is in the tests file now, at the")
+    print("author's word.")
+    for line in demo_fourteen():
         print(line)
     print()
     print("Almost every number above was measured with a clock -- "
@@ -3471,6 +3498,14 @@ if __name__ == "__main__":
 #   same guard. A tests file, test_love_model.py, covers all
 #   five of Claude's fixes, so any reviewer can check them in
 #   seconds. The demo shows the helper and names the tests file.
+# - v11.14 (2026-12-12): SmallHurt invariant test -- DeepSeek's
+#   idea, at the author's word. The tests file now proves the
+#   safety promise as a property, not an example: for any
+#   allowed cost and any starting heat below the cap, paying a
+#   hurt never pushes heat to warning (75) or danger (90). One
+#   test was also fixed to derive its expectation from joy's
+#   own ceiling, so it still holds if the ceiling moves to a
+#   validated number. The demo names the new tests.
 
 # ===========================================================================
 # ADDITIONS -- empty brackets, underneath the baseline.

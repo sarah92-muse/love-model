@@ -57,8 +57,14 @@ class TestIntensityValidation(unittest.TestCase):
 
     def test_one_intensity_is_a_real_reading(self):
         # The top of the scale is a real reading, not an error.
+        # The expectation is derived from joy's own ceiling, so
+        # the test still holds if the ceiling moves to a validated
+        # number. (DeepSeek's catch, 2026-12-12.)
+        ceiling = love_model.PSYCH_RANGES["joy"].ceiling
+        above = min(1.0, ceiling + 0.15)
+        self.assertGreater(above, ceiling)
         self.assertIn("OVER RANGE",
-                      love_model.regulate("joy", 1.0))
+                      love_model.regulate("joy", above))
 
 
 class TestOneMeaningOfOverRange(unittest.TestCase):
@@ -94,6 +100,32 @@ class TestPayStrain(unittest.TestCase):
         hurt.pay_strain(0.2)
         self.assertGreater(body.heat, 50.0)
         self.assertLessEqual(body.heat, 70.0)
+
+    def test_strain_never_reaches_warning_or_danger(self):
+        # The safety invariant, as a property, not an example:
+        # for any allowed cost and any starting heat below the
+        # cap, paying a hurt never pushes heat to warning (75)
+        # or danger (90). (DeepSeek's idea, 2026-12-12.)
+        cap = love_model.BodySignals.WARNING_AT - 5.0  # 70.0
+        for start in (0.0, 50.0, 69.9):
+            for amount in (0.0, 0.1, 0.2, 0.3):
+                body = love_model.BodySignals()
+                body.heat = start
+                hurt = love_model.SmallHurt(body=body)
+                hurt.pay_strain(amount)
+                self.assertLessEqual(body.heat, cap)
+                self.assertNotEqual(body.sense(), "danger")
+                self.assertNotEqual(body.sense(), "warning")
+
+    def test_strain_at_high_heat_changes_nothing(self):
+        # Above the cap a hurt leaves the heat where it is --
+        # it never cools the body and never pushes it to danger.
+        body = love_model.BodySignals()
+        body.heat = 85.0
+        hurt = love_model.SmallHurt(body=body)
+        hurt.pay_strain(0.3)
+        self.assertEqual(body.heat, 85.0)
+        self.assertNotEqual(body.sense(), "danger")
 
 
 class TestEqualityGuard(unittest.TestCase):
