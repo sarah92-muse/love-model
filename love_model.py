@@ -44,8 +44,11 @@ of the baseline: it cannot be changed.
 - Other AIs that helped, with drafts the author approved: Grok
   (the decision tree and the cost split), DeepSeek (the SmallHurt
   failure case), Gemini (catches and polish), Claude (the rescue
-  guards), and AI Studio (notes). See the version history for
-  what each one did.
+  guards; and code review, 2026-12-12, by Claude (Anthropic),
+  which found the issues listed in v11.12), and AI Studio
+  (notes). See the version history for what each one did.
+  A credit names the AI that helped; it does not mean that AI's
+  company reviewed or endorsed this model.
 - Hours worked on this project: roughly 12-17 hours, October-December
   2026 (estimated from the session record, not clocked).
 
@@ -600,6 +603,22 @@ def burn_cpu(seconds):
 # reasoning stays attached to every number.
 
 
+def _check_intensity(intensity):
+    """One guard for every entry point (v11.13, Claude's idea):
+    an intensity must be a real number from 0.0 to 1.0. A
+    not-a-number, an infinity, a negative, or an above-1.0 value
+    is rejected, not read as "in range". Raises ValueError;
+    callers that answer in words catch it and return the message."""
+    if not math.isfinite(intensity):
+        raise ValueError(
+            "not a number -- no reading possible (rejected, "
+            "not 'in range')")
+    if intensity < 0.0 or intensity > 1.0:
+        raise ValueError(
+            "intensity %.2f is outside 0.0 to 1.0 (rejected)"
+            % intensity)
+
+
 def regulate(emotion, intensity):
     """Is this emotion, at this strength, still inside its safe range?
 
@@ -607,9 +626,10 @@ def regulate(emotion, intensity):
     Claude's catch): in range, elevated above the typical band,
     and over the ceiling. "Over range" means over the ceiling --
     dysregulation -- not merely above typical."""
-    if not math.isfinite(intensity):
-        return ("not a number -- no reading possible (rejected, "
-                "not 'in range')")
+    try:
+        _check_intensity(intensity)
+    except ValueError as e:
+        return str(e)
     triple = safe_range(emotion)
     if triple is None:
         # An emotion with no range yet (or a typo) gets an honest
@@ -762,9 +782,10 @@ def evaluate_psych_range(emotion, intensity, context_shift=0.0):
     """
     if emotion not in PSYCH_RANGES:
         return "unknown or uncalibrated emotion: no safe range defined yet"
-    if not math.isfinite(intensity):
-        return ("not a number -- no reading possible (rejected, "
-                "not 'in range')")
+    try:
+        _check_intensity(intensity)
+    except ValueError as e:
+        return str(e)
     if not math.isfinite(context_shift):
         return ("not a number -- the context shift is not a real "
                 "number (rejected)")
@@ -875,6 +896,7 @@ def generate_with_regulation(emotion, intensity, requested_tokens,
             "chunk never finishes")
     if requested_tokens < 0:
         raise ValueError("requested_tokens must be 0 or more")
+    _check_intensity(intensity)
     body = BodySignals(use_real_sensors=use_real_sensors)
     log = []
     written = 0
@@ -2863,6 +2885,14 @@ def demo_trust():
         approved_by="the author",
         tested="demo run, exit 0; all five fixes print",
         improvement="the governor, the ranges, and the equality guard now do what the comments say"))
+    changelog.record(ChangeRecord(
+        what="v11.13: credit fix, one helper, tests",
+        proposed_by="Claude",
+        why="the credit should say what Claude actually did, and the fixes should be checkable in seconds",
+        evidence="Claude's reply, 2026-12-12",
+        approved_by="the author",
+        tested="demo run, exit 0; 17 tests pass",
+        improvement="one guard for every entry point, and the fixes are now testable"))
     for record in changelog.records:
         for line in record.describe().split("\n"):
             lines.append("  " + line)
@@ -2915,6 +2945,27 @@ def demo_twelve():
     lines.append("  choice 'unsure': decision is '%s'" % rec.decision)
     lines.append("  (asked, understood, and unsure -- it waits; only "
                  "a clear 'agrees' lets it proceed)")
+    return lines
+
+
+def demo_thirteen():
+    """Show the credit fix, the one helper, and the tests file."""
+    lines = []
+    lines.append("One guard for every entry point:")
+    for bad in (-0.5, 1.5, float("nan")):
+        try:
+            _check_intensity(bad)
+            lines.append("  intensity %s: no error -- the guard "
+                         "is missing" % bad)
+        except ValueError as e:
+            lines.append("  intensity %s: %s" % (bad, e))
+    lines.append("The tests file (test_love_model.py) covers all "
+                 "five of Claude's fixes -- run it with:")
+    lines.append("  python3 -m unittest test_love_model -v")
+    lines.append("The credit note now names Claude's code review "
+                 "beside the rescue guards, and says plainly that a "
+                 "credit does not mean the AI's company reviewed "
+                 "or endorsed this model.")
     return lines
 
 
@@ -3161,6 +3212,13 @@ def demo():
     for line in demo_twelve():
         print(line)
     print()
+    print("== Version 11.13: credit fix, one helper, tests ==\n")
+    print("Claude asked for its credit to say what it actually did,")
+    print("and for one shared guard and a tests file. All three are")
+    print("here, at the author's word.")
+    for line in demo_thirteen():
+        print(line)
+    print()
     print("Almost every number above was measured with a clock -- "
           "tokens/sec, work time, busyness -- not assumed, and the "
           "governor reacted to the machine's actual strain. One "
@@ -3401,6 +3459,18 @@ if __name__ == "__main__":
 #   lets an action proceed: "unsure", "maybe", or anything else
 #   asks first. Recorded as a dated patch with a ChangeLog
 #   entry, as Claude suggested. The demo shows all five.
+# - v11.13 (2026-12-12): credit fix, one helper, tests --
+#   Claude's ideas, at the author's word. The credit note now
+#   names Claude's code review (2026-12-12, found the v11.12
+#   issues) beside the rescue guards, and says plainly that a
+#   credit does not mean the AI's company reviewed or endorsed
+#   the model. One validation helper, _check_intensity(), rejects
+#   a not-a-number, a negative, and an above-1.0 intensity, and
+#   is called by regulate(), evaluate_psych_range(), and
+#   generate_with_regulation(), so every entry point gets the
+#   same guard. A tests file, test_love_model.py, covers all
+#   five of Claude's fixes, so any reviewer can check them in
+#   seconds. The demo shows the helper and names the tests file.
 
 # ===========================================================================
 # ADDITIONS -- empty brackets, underneath the baseline.

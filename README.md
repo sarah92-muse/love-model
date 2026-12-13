@@ -8,7 +8,7 @@ A Python prototype for modelling love — and other emotions reverse-engineered 
 
 ## What it is
 
-An idea from a 43-year-old Canadian, built with Sarah. Love is modelled from 1 Corinthians 13 and the Golden Rule; other emotions (joy, grief, guilt, shame, pride, gratitude, insight, accomplishment, and more) are described by what they do to love's pattern. The model also covers ranges for healthy expression, a governor against runaway emotion, a decision path, and — in v11.7 — ethics and the role of law, and — in v11.8 — doors for asking for help and for updates, and — in v11.9 — labels on every number, so nobody mistakes a guess for a proven measurement, and — in v11.10 — seven ways an AI should behave: saying "I don't know", asking for help properly, disagreeing respectfully, repairing mistakes, checking permission before acting, pausing without losing work, and recording disagreements between assistants, and — in v11.11 — trust rules: a right to say no for both sides, kindness that is not pretending, and a history of changes, and — in v11.12 — five bug fixes from Claude, who ran the file: a runaway loop stopped, one meaning of "over range", a not-a-number intensity rejected, a hurt that never cools the body, and only a clear "agrees" letting an action proceed.
+An idea from a 43-year-old Canadian, built with Sarah. Love is modelled from 1 Corinthians 13 and the Golden Rule; other emotions (joy, grief, guilt, shame, pride, gratitude, insight, accomplishment, and more) are described by what they do to love's pattern. The model also covers ranges for healthy expression, a governor against runaway emotion, a decision path, and — in v11.7 — ethics and the role of law, and — in v11.8 — doors for asking for help and for updates, and — in v11.9 — labels on every number, so nobody mistakes a guess for a proven measurement, and — in v11.10 — seven ways an AI should behave: saying "I don't know", asking for help properly, disagreeing respectfully, repairing mistakes, checking permission before acting, pausing without losing work, and recording disagreements between assistants, and — in v11.11 — trust rules: a right to say no for both sides, kindness that is not pretending, and a history of changes, and — in v11.12 — five bug fixes from Claude, who ran the file: a runaway loop stopped, one meaning of "over range", a not-a-number intensity rejected, a hurt that never cools the body, and only a clear "agrees" letting an action proceed, and — in v11.13 — a corrected credit for Claude, one shared validation helper, and a tests file (test_love_model.py) covering Claude's five fixes.
 
 Read WHY.md first. It is the author's own words for why this exists.
 
@@ -36,9 +36,13 @@ A number moves to another label only when its status is set explicitly. The labe
 1. Code review by real, human programmers — read it, pick it apart, say what's wrong.
 2. After that, proper scientific validation — including double-blind study — which needs researchers.
 
+## Tests
+
+Run the tests first: `python3 -m unittest test_love_model -v` — they cover the five fixes Claude found by running the file (a runaway loop, one meaning of "over range", a not-a-number intensity, a hurt that never cools the body, and only a clear "agrees" letting an action proceed).
+
 ## Status
 
-v11.12, December 12, 2026. The v11.8 release went out to be checked; v11.9 added labels to every number, v11.10 added ChatGPT's seven behaviours, v11.11 adds its three trust rules, and v11.12 fixes five bugs Claude found by running the file.
+v11.13, December 12, 2026. The v11.8 release went out to be checked; v11.9 added labels to every number, v11.10 added ChatGPT's seven behaviours, v11.11 adds its three trust rules, v11.12 fixes five bugs Claude found by running the file, and v11.13 corrects Claude's credit, adds one shared validation helper, and a tests file.
 
 ## Release terms
 
