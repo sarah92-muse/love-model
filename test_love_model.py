@@ -55,6 +55,19 @@ class TestIntensityValidation(unittest.TestCase):
         with self.assertRaises(ValueError):
             love_model._check_intensity(1.5)
 
+    def test_bool_is_not_an_intensity(self):
+        # True is 1 in Python, but a true/false value is not an
+        # intensity -- it is rejected with a ValueError, not a
+        # TypeError, like every other bad input. (Gemini's
+        # catch, 2026-12-12.)
+        for bad in (True, False):
+            with self.assertRaises(ValueError):
+                love_model._check_intensity(bad)
+
+    def test_word_is_not_an_intensity(self):
+        with self.assertRaises(ValueError):
+            love_model._check_intensity("high")
+
     def test_one_intensity_is_a_real_reading(self):
         # The top of the scale is a real reading, not an error.
         # The expectation is derived from joy's own ceiling, so
@@ -127,6 +140,19 @@ class TestPayStrain(unittest.TestCase):
         self.assertEqual(body.heat, 85.0)
         self.assertNotEqual(body.sense(), "danger")
 
+    def test_strain_refuses_amounts_above_the_bound(self):
+        # The bound is the other half of the invariant: a cost
+        # above 0.3 never reaches the heat at all, so the grid
+        # in the invariant test covers every allowed cost.
+        # (DeepSeek's follow-up, 2026-12-12.)
+        body = love_model.BodySignals()
+        body.heat = 50.0
+        hurt = love_model.SmallHurt(body=body)
+        for amount in (0.31, 1.0, 10.0, 1e6):
+            with self.assertRaises(ValueError):
+                hurt.pay_strain(amount)
+            self.assertEqual(body.heat, 50.0)
+
 
 class TestEqualityGuard(unittest.TestCase):
     """Only a clear "agrees" lets an action proceed."""
@@ -171,6 +197,78 @@ class TestEqualityGuard(unittest.TestCase):
         # so it acts with the remainder recorded -- the guard's job
         # is to let a clear yes through, not to pass kindness.
         self.assertEqual(rec.decision, "act")
+
+    def test_uninformed_party_never_proceeds(self):
+        # Someone cannot agree to what they have not understood:
+        # other_understands=False never lets an action proceed,
+        # whatever the choice says. A refusal still withholds --
+        # that is fail-closed too. (DeepSeek's flag, 2026-12-12;
+        # the code already did this -- the test proves it.)
+        for choice, expected in (
+                ("agrees", "ask first"),
+                ("maybe", "ask first"),
+                (None, "ask first"),
+                ("refuses", "withhold")):
+            rec = self._truck(other_party="the friend",
+                              other_understands=False,
+                              other_choice=choice)
+            self.assertEqual(rec.decision, expected)
+
+    def test_yes_is_a_yes_however_typed(self):
+        # Capital letters and spaces around a yes do not change
+        # it -- only what counts as a yes is strict. (Gemini's
+        # catch, 2026-12-12, agreed by Sarah.)
+        for choice in ("Agrees", "AGREES", " agrees "):
+            rec = self._truck(other_party="the friend",
+                              other_understands=True,
+                              other_choice=choice)
+            self.assertEqual(rec.decision, "act")
+        rec = self._truck(other_party="the friend",
+                          other_understands=True,
+                          other_choice="REFUSES")
+        self.assertEqual(rec.decision, "withhold")
+
+
+class TestTwoReaders(unittest.TestCase):
+    """The two readers of a range never disagree on the band."""
+
+    def test_two_readers_never_disagree(self):
+        # regulate() and evaluate_psych_range() read the same
+        # ranges through the same triple (v11.12). They must
+        # never disagree on the band, for any emotion at any
+        # intensity. (Sarah's test, 2026-12-12.)
+        def band_from_regulate(answer):
+            if answer.startswith("too faint"):
+                return "below"
+            if answer == "in range":
+                return "in"
+            if answer.startswith("elevated"):
+                return "elevated"
+            if answer.startswith("OVER RANGE"):
+                return "over"
+            return answer
+
+        def band_from_evaluate(answer):
+            if answer.startswith("below typical"):
+                return "below"
+            if answer.startswith("within range"):
+                return "in"
+            if answer.startswith("elevated"):
+                return "elevated"
+            if answer.startswith("above ceiling"):
+                return "over"
+            return answer
+
+        for emotion in love_model.PSYCH_RANGES:
+            for intensity in (0.0, 0.1, 0.5, 0.8, 0.85, 0.9, 1.0):
+                regulated = love_model.regulate(emotion, intensity)
+                evaluated = love_model.evaluate_psych_range(
+                    emotion, intensity)
+                self.assertEqual(
+                    band_from_regulate(regulated),
+                    band_from_evaluate(evaluated),
+                    "%s at %.2f: regulate says %r, evaluate says %r"
+                    % (emotion, intensity, regulated, evaluated))
 
 
 if __name__ == "__main__":

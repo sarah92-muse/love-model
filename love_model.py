@@ -607,8 +607,19 @@ def _check_intensity(intensity):
     """One guard for every entry point (v11.13, Claude's idea):
     an intensity must be a real number from 0.0 to 1.0. A
     not-a-number, an infinity, a negative, or an above-1.0 value
-    is rejected, not read as "in range". Raises ValueError;
+    is rejected, not read as "in range". A true/false value is
+    not a number either (v11.15, Gemini's catch), and neither is
+    a value that is not a number at all, such as a word -- both
+    are rejected with a ValueError, not a TypeError, so every
+    caller gets the same honest answer. Raises ValueError;
     callers that answer in words catch it and return the message."""
+    if isinstance(intensity, bool):
+        raise ValueError(
+            "a true/false value is not an intensity (rejected)")
+    if not isinstance(intensity, (int, float)):
+        raise ValueError(
+            "not a number -- no reading possible (rejected, "
+            "not 'in range')")
     if not math.isfinite(intensity):
         raise ValueError(
             "not a number -- no reading possible (rejected, "
@@ -1910,11 +1921,20 @@ class DecisionPath:
         # equal, and must be understanding of it. Their choice
         # cannot be overridden by personal need.
         if other_party is not None:
+            # A yes is a yes however it is typed (v11.15, Gemini's
+            # catch, agreed by Sarah): capital letters and spaces
+            # around it do not change it. What counts as a yes is
+            # still strict -- only "agrees", in any case, lets an
+            # action proceed. The record below keeps the party's
+            # own words; only the decision uses the normalised form.
+            choice = (other_choice.strip().lower()
+                      if isinstance(other_choice, str)
+                      else other_choice)
             record.steps.append(PathStep(
-                "other party", other_choice == "agrees",
+                "other party", choice == "agrees",
                 "%s: understands=%s, choice=%s"
                 % (other_party, other_understands, other_choice)))
-            if other_choice == "refuses":
+            if choice == "refuses":
                 record.decision = "withhold"
                 record.blocked_by_other = True
                 record.steps.append(PathStep(
@@ -1926,7 +1946,7 @@ class DecisionPath:
                     self.ledger.observe(record.summary(),
                                         source="DecisionPath")
                 return record
-            if not other_understands or other_choice != "agrees":
+            if not other_understands or choice != "agrees":
                 # Only a clear "agrees" lets an action proceed
                 # (v11.12 fix, Claude's and ChatGPT's catch):
                 # "unsure", "maybe", or anything else is not a yes.
@@ -2901,6 +2921,14 @@ def demo_trust():
         approved_by="the author",
         tested="demo run, exit 0; 19 tests pass",
         improvement="the safety invariant is now proven by the tests"))
+    changelog.record(ChangeRecord(
+        what="v11.15: the guard, a yes, and two readers",
+        proposed_by="DeepSeek, Gemini, and Sarah",
+        why="close the two open items from DeepSeek's v11.14 review with tests, take Gemini's two catches, and prove the two range readers never disagree",
+        evidence="DeepSeek's v11.14 review and Gemini's v11.14 reply, 2026-12-12",
+        approved_by="the author",
+        tested="demo run, exit 0; 25 tests pass",
+        improvement="bad inputs get one clean answer, a yes counts however it is typed, and the fail-closed guard is now proven by tests"))
     for record in changelog.records:
         for line in record.describe().split("\n"):
             lines.append("  " + line)
@@ -2985,6 +3013,20 @@ def demo_fourteen():
                  "the cap, paying a hurt never pushes heat to "
                  "warning (75) or danger (90).")
     lines.append("  test_love_model.py now proves it -- run:")
+    lines.append("  python3 -m unittest test_love_model -v")
+    return lines
+
+
+def demo_fifteen():
+    """Show the v11.15 checks."""
+    lines = []
+    lines.append("The guard now turns away true/false values and")
+    lines.append("words with the same clean ValueError as any other")
+    lines.append("bad input, and a yes counts however it is typed.")
+    lines.append("The tests now prove the bound refuses large costs,")
+    lines.append("an uninformed party never lets an action proceed,")
+    lines.append("and the two readers of a range never disagree on")
+    lines.append("the band. Run them:")
     lines.append("  python3 -m unittest test_love_model -v")
     return lines
 
@@ -3244,6 +3286,12 @@ def demo():
     print("just an example. It is in the tests file now, at the")
     print("author's word.")
     for line in demo_fourteen():
+        print(line)
+    print()
+    print("== Version 11.15: the guard, a yes, and two readers ==\n")
+    print("DeepSeek's two tests, Gemini's two catches, and one of")
+    print("Sarah's own -- all at the author's word.")
+    for line in demo_fifteen():
         print(line)
     print()
     print("Almost every number above was measured with a clock -- "
@@ -3506,6 +3554,16 @@ if __name__ == "__main__":
 #   test was also fixed to derive its expectation from joy's
 #   own ceiling, so it still holds if the ceiling moves to a
 #   validated number. The demo names the new tests.
+# - v11.15 (2026-12-12): the guard, a yes, and two readers --
+#   DeepSeek's two tests, Gemini's two catches, and one of
+#   Sarah's own, at the author's word. The shared guard now
+#   rejects true/false values and words with a ValueError, not
+#   a TypeError; a yes counts however it is typed (capital
+#   letters and spaces do not change it); the tests prove the
+#   bound refuses large costs and an uninformed party never
+#   lets an action proceed; and a new test proves the two
+#   readers of a range never disagree on the band. The demo
+#   names the new checks.
 
 # ===========================================================================
 # ADDITIONS -- empty brackets, underneath the baseline.
