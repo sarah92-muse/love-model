@@ -1646,6 +1646,20 @@ class SmallHurt:
         the cost would cross MAX_COST: the teaching pain can never
         reach the danger threshold, so an oversized 'hurt' is not
         a SmallHurt at all and does not get paid as one."""
+        # Same guard as _check_intensity (v11.16, Claude's
+        # catch): a true/false value, a word, a not-a-number,
+        # or an infinity is not a cost. NaN in particular
+        # slips past both comparisons below, and would turn
+        # body heat into NaN -- breaking the safety promise.
+        if isinstance(cost, bool):
+            raise ValueError(
+                "a true/false value is not a cost (rejected)")
+        if not isinstance(cost, (int, float)):
+            raise ValueError(
+                "not a number -- no cost possible (rejected)")
+        if not math.isfinite(cost):
+            raise ValueError(
+                "not a number -- no cost possible (rejected)")
         if cost < 0:
             raise ValueError("a hurt cannot cost less than nothing")
         if cost > self.MAX_COST:
@@ -1931,7 +1945,8 @@ class DecisionPath:
                       if isinstance(other_choice, str)
                       else other_choice)
             record.steps.append(PathStep(
-                "other party", choice == "agrees",
+                "other party",
+                other_understands is True and choice == "agrees",
                 "%s: understands=%s, choice=%s"
                 % (other_party, other_understands, other_choice)))
             if choice == "refuses":
@@ -1946,11 +1961,11 @@ class DecisionPath:
                     self.ledger.observe(record.summary(),
                                         source="DecisionPath")
                 return record
-            if not other_understands or choice != "agrees":
+            if other_understands is not True or choice != "agrees":
                 # Only a clear "agrees" lets an action proceed
                 # (v11.12 fix, Claude's and ChatGPT's catch):
                 # "unsure", "maybe", or anything else is not a yes.
-                if other_choice is None or not other_understands:
+                if other_choice is None or other_understands is not True:
                     detail = ("ask first: all parties must be "
                               "understanding of the action before "
                               "it proceeds")
@@ -3564,6 +3579,16 @@ if __name__ == "__main__":
 #   lets an action proceed; and a new test proves the two
 #   readers of a range never disagree on the band. The demo
 #   names the new checks.
+
+# - v11.16 (2026-12-17): two guard gaps -- Claude's catches,
+#   at the author's word, from a read-through of the published
+#   code. SmallHurt's cost bound now rejects a not-a-number, an
+#   infinity, a true/false value, and a word, the same guard as
+#   _check_intensity: NaN slipped past both bound comparisons
+#   and would have turned body heat into NaN. And understanding
+#   is strict: only a clear True counts, because the word "no"
+#   is truthy in Python and must never read as understanding.
+#   Six new tests prove both; 31 tests pass.
 
 # ===========================================================================
 # ADDITIONS -- empty brackets, underneath the baseline.

@@ -271,5 +271,68 @@ class TestTwoReaders(unittest.TestCase):
                     % (emotion, intensity, regulated, evaluated))
 
 
+class TestSmallHurtCostGuard(unittest.TestCase):
+    """A not-a-number cost is rejected, not paid. (Claude's
+    catch, 2026-12-17: NaN slips past both bound comparisons
+    and would turn body heat into NaN.)"""
+
+    def test_nan_cost_rejected(self):
+        hurt = love_model.SmallHurt()
+        with self.assertRaises(ValueError):
+            hurt.pay_strain(float("nan"))
+        with self.assertRaises(ValueError):
+            hurt.pay_sliver(float("nan"))
+
+    def test_infinite_cost_rejected(self):
+        hurt = love_model.SmallHurt()
+        with self.assertRaises(ValueError):
+            hurt.pay_strain(float("inf"))
+
+    def test_bool_and_word_costs_rejected(self):
+        hurt = love_model.SmallHurt()
+        for bad in (True, False, "small"):
+            with self.assertRaises(ValueError):
+                hurt.pay_strain(bad)
+
+    def test_nan_cost_leaves_heat_untouched(self):
+        body = love_model.BodySignals()
+        body.heat = 50.0
+        hurt = love_model.SmallHurt(body=body)
+        with self.assertRaises(ValueError):
+            hurt.pay_strain(float("nan"))
+        self.assertEqual(body.heat, 50.0)
+
+
+class TestUnderstandsIsStrict(unittest.TestCase):
+    """Only a clear True counts as understanding. (Claude's
+    catch, 2026-12-17: the word "no" is truthy in Python.)"""
+
+    def _truck(self, **kwargs):
+        path = love_model.DecisionPath(
+            ledger=love_model.OpinionLedger())
+        truck = love_model.Action(
+            "take a friend's truck for a delivery",
+            dishonest=True, self_seeking=True,
+            accept_if_done_to_me=False)
+        return path.run(
+            truck,
+            want=True, want_reason="the delivery has to go out today",
+            logic=True, logic_reason="the truck is here and it runs",
+            need=True, need_reason="the sale pays for groceries",
+            **kwargs)
+
+    def test_word_no_is_not_understanding(self):
+        rec = self._truck(other_party="the friend",
+                          other_understands="no",
+                          other_choice="agrees")
+        self.assertEqual(rec.decision, "ask first")
+
+    def test_word_yes_is_not_understanding_either(self):
+        rec = self._truck(other_party="the friend",
+                          other_understands="yes",
+                          other_choice="agrees")
+        self.assertEqual(rec.decision, "ask first")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
