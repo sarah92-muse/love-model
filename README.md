@@ -49,7 +49,7 @@ Ideas are welcome on modelling these edge cases without flattening what makes hu
 
 ## Tests
 
-Run the tests first: `python3 -m unittest test_love_model -v` — they cover the five fixes Claude found by running the file (a runaway loop, one meaning of "over range", a not-a-number intensity, a hurt that never cools the body, and only a clear "agrees" letting an action proceed), the SmallHurt safety invariant (for any allowed cost and any starting heat below the cap, paying a hurt never pushes heat to warning (75) or danger (90)), the bound refusing large costs, an uninformed party never letting an action proceed, a yes counting however it is typed, and the two readers of a range never disagreeing on the band.
+Run the tests first: `python3 -m unittest test_love_model -v` — they cover the five fixes Claude found by running the file (a runaway loop, one meaning of "over range", a not-a-number intensity, a hurt that never cools the body, and only a clear "agrees" letting an action proceed), the SmallHurt safety invariant (for any allowed cost and any starting heat below the cap, paying a hurt never pushes heat to warning (75) or danger (90)), the bound refusing large costs, an uninformed party never letting an action proceed, a yes counting however it is typed, the two readers of a range never disagreeing on the band, v11.16's guards (a not-a-number, infinite, true/false, or word cost turned away cleanly, heat untouched, and only a clear true counting as understanding), and v11.17's zero-token request finishing cleanly instead of crashing.
 
 ## Status
 

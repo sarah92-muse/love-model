@@ -343,6 +343,8 @@ class TestZeroTokens(unittest.TestCase):
             "joy", 0.5, 0)
         self.assertEqual(written, 0)
         self.assertFalse(rested)
+        self.assertTrue(any("finished all 0 tokens" in line
+                            for line in log))
 
 
 if __name__ == "__main__":
