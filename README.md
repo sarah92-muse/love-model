@@ -36,6 +36,17 @@ A number moves to another label only when its status is set explicitly. The labe
 1. Code review by real, human programmers — read it, pick it apart, say what's wrong.
 2. After that, proper scientific validation — including double-blind study — which needs researchers.
 
+## Open Questions
+
+The rules handle clean guardrails well. Real human emotion is messier. Researchers and human reviewers are invited to weigh in on how to balance realism and safety, especially:
+
+- Mixed emotions — feeling two things at once, not one clean signal.
+- Misunderstandings — people often do not state what they need clearly, or know it right away.
+- Conflict and repair — how trust rebuilds slowly after a mistake, not just good moves in the moment.
+- Asymmetric, bad-faith situations — when one side never reciprocates, love needs limits and self-protection, not only patience.
+
+Ideas are welcome on modelling these edge cases without flattening what makes human emotions real. Additions may be proposed underneath the baseline, as the release terms describe.
+
 ## Tests
 
 Run the tests first: `python3 -m unittest test_love_model -v` — they cover the five fixes Claude found by running the file (a runaway loop, one meaning of "over range", a not-a-number intensity, a hurt that never cools the body, and only a clear "agrees" letting an action proceed), the SmallHurt safety invariant (for any allowed cost and any starting heat below the cap, paying a hurt never pushes heat to warning (75) or danger (90)), the bound refusing large costs, an uninformed party never letting an action proceed, a yes counting however it is typed, and the two readers of a range never disagreeing on the band.
