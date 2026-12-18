@@ -334,5 +334,16 @@ class TestUnderstandsIsStrict(unittest.TestCase):
         self.assertEqual(rec.decision, "ask first")
 
 
+class TestZeroTokens(unittest.TestCase):
+    """Zero tokens is allowed: nothing to write, no crash.
+    (Gemini agent's catch, 2026-12-18.)"""
+
+    def test_zero_tokens_does_not_crash(self):
+        written, rested, log = love_model.generate_with_regulation(
+            "joy", 0.5, 0)
+        self.assertEqual(written, 0)
+        self.assertFalse(rested)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

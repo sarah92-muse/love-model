@@ -911,6 +911,10 @@ def generate_with_regulation(emotion, intensity, requested_tokens,
     body = BodySignals(use_real_sensors=use_real_sensors)
     log = []
     written = 0
+    # Asking for zero tokens is allowed (nothing to write), so
+    # the label starts empty -- the loop below may never run
+    # (v11.17, Gemini agent's catch, 2026-12-18).
+    heat_basis = ""
     while written < requested_tokens:
         chunk_start = time.perf_counter()
         # Real work: the emotion's intensity sets how hard this chunk
@@ -3589,6 +3593,15 @@ if __name__ == "__main__":
 #   is strict: only a clear True counts, because the word "no"
 #   is truthy in Python and must never read as understanding.
 #   Six new tests prove both; 31 tests pass.
+
+# - v11.17 (2026-12-18): zero-token crash -- the new Gemini
+#   agent's catch, at the author's word. Asking
+#   generate_with_regulation for zero tokens skipped the loop
+#   and crashed on an unassigned label. Zero is allowed:
+#   nothing to write, no crash. One new test; 32 tests pass.
+#   Gemini's bigger design notes (severe-harm override,
+#   disconnected checks, bypassable gates) are held for the
+#   author's word, not built.
 
 # ===========================================================================
 # ADDITIONS -- empty brackets, underneath the baseline.
